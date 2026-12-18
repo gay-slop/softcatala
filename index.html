@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Català">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<title>Català</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
+<link rel="icon" type="image/png" href="icon-512.png?v=3">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="screens">
+  <section class="screen" id="conj" data-tab="conj">
+    <div class="pages"></div>
+    <header class="top"><form class="searchbar"><span class="lead"></span><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button type="button" class="ibtn clear" hidden></button></form></header>
+  </section>
+  <section class="screen" id="dict" data-tab="dict" hidden>
+    <div class="pages"></div>
+    <header class="top"><form class="searchbar"><span class="lead"></span><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button type="button" class="ibtn clear" hidden></button></form></header>
+  </section>
+  <section class="screen" id="corr" data-tab="corr" hidden>
+    <div class="pages"></div>
+    <div class="corr-bar">
+      <span class="grow"></span>
+      <span id="corr-count"></span>
+      <button type="button" class="ibtn" id="corr-copy"></button>
+      <button type="button" class="pbtn" id="corr-go"></button>
+    </div>
+  </section>
+</main>
+<nav id="tabs">
+  <button type="button" data-tab="conj"></button>
+  <button type="button" data-tab="dict"></button>
+  <button type="button" data-tab="corr"></button>
+</nav>
+<div id="sheet" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
