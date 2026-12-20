@@ -800,7 +800,11 @@ document.addEventListener('touchstart', (e) => {
   pull = sheet.hidden && t.clientX > EDGE;
 }, { capture: true, passive: true });
 document.addEventListener('touchend', () => {
-  if (pull && armed) $('input', screens[state.tab]).focus();
+  if (pull && armed) {
+    const input = $('input', screens[state.tab]);
+    input.focus();
+    input.setSelectionRange(0, input.value.length);
+  }
   pull = false;
   armed = false;
 }, { capture: true });
