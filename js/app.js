@@ -670,6 +670,7 @@ const pages = backGesture({
   stage: $('#screens'),
   history,
   allowed: () => sheet.hidden,
+  anywhere: true,
   begin() {
     const stack = stacks[history.tab];
     const left = history.current;
