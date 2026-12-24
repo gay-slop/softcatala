@@ -10,23 +10,18 @@
   --blue: #6cb6ff;
   --top: env(safe-area-inset-top);
   --bottom: env(safe-area-inset-bottom);
-  --tabs: calc(56px + var(--bottom));
-  --head: calc(var(--top) + 56px);
+  --card: var(--panel2);
+  --dim: var(--muted);
+  --tabs: var(--ui-tabs-height);
+  --search: 60px;
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { background: var(--bg); }
-html, body { height: 100%; overflow: hidden; }
 body {
-  position: fixed;
-  inset: 0;
-  margin: 0;
-  background: var(--bg);
   color: var(--text);
   font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
 }
 button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
@@ -47,44 +42,15 @@ svg { width: 100%; height: 100%; display: block; }
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: calc(var(--head) + 4px) 0 calc(var(--tabs) + 12px);
+  padding: calc(var(--top) + 8px) 0 calc(var(--tabs) + var(--search) + 12px);
   touch-action: pan-y;
 }
 .page > .scroll::after { content: ''; position: absolute; left: 0; top: 100%; width: 1px; height: 1px; }
 #corr .page > .scroll::after { display: none; }
-#corr .page > .scroll { padding-top: calc(var(--top) + 8px); padding-bottom: calc(var(--tabs) + 64px); }
+#corr .page > .scroll { padding-bottom: calc(var(--tabs) + 64px); }
 
-.top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 5;
-  padding: calc(var(--top) + 6px) 10px 6px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-.searchbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 44px;
-  padding: 0 2px 0 12px;
-  border-radius: 12px;
-  background: var(--panel2);
-}
-.searchbar .lead { width: 18px; height: 18px; color: var(--muted); flex: none; }
-.searchbar input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  padding: 0 8px;
-  border: 0;
-  outline: none;
-  background: none;
-  font-size: 17px;
-}
-.searchbar input::-webkit-search-cancel-button { display: none; }
+/* The search bar stays where it is while the pages slide. */
+.screen > .ui-search { position: absolute; left: 0; right: 0; bottom: var(--tabs); z-index: 5; }
 
 .ibtn {
   display: inline-flex;
@@ -96,24 +62,8 @@ svg { width: 100%; height: 100%; display: block; }
   color: var(--muted);
 }
 .ibtn > svg { width: 22px; height: 22px; }
-.clear > svg { width: 18px; height: 18px; }
 
-#tabs {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  display: flex;
-  height: var(--tabs);
-  padding-bottom: var(--bottom);
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-}
-#tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); }
-#tabs button > svg { width: 25px; height: 25px; }
-#tabs button > span { font-size: 11px; font-weight: 500; line-height: 1; }
-#tabs button.on { color: var(--accent); }
+#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
 
 .content { padding: 0 12px; }
 
@@ -291,29 +241,10 @@ svg { width: 100%; height: 100%; display: block; }
 .sense .meta .also { color: #8fb9e3; }
 #corr .content { padding: 0; height: 100%; }
 
-.pull {
-  position: absolute;
-  left: 50%;
-  top: var(--head);
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  z-index: 4;
-  opacity: 0;
-  pointer-events: none;
-  color: var(--muted);
-}
-.pull.done { color: var(--accent); }
-.pull svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pull svg:last-child { inset: 10px; width: 20px; height: 20px; }
-.pull .track, .pull .arc { fill: none; stroke-width: 2.5; }
-.pull .track { stroke: var(--line); }
-.pull .arc { stroke: currentColor; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
-
 #load {
   position: fixed;
-  top: var(--head);
-  bottom: var(--tabs);
+  top: var(--top);
+  bottom: calc(var(--tabs) + var(--search));
   left: 0;
   right: 0;
   z-index: 6;
@@ -331,5 +262,5 @@ svg { width: 100%; height: 100%; display: block; }
 #load .bar { width: 100%; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
 #load .bar > div { height: 100%; background: var(--accent); border-radius: 3px; transition: width .15s linear; }
 #load .num { font-size: 15px; font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
-#update-bar { position: fixed; top: calc(var(--head) - 2px); left: 0; height: 2px; z-index: 7; background: var(--accent); transition: width .15s linear; }
+#update-bar { position: fixed; top: var(--top); left: 0; height: 2px; z-index: 7; background: var(--accent); transition: width .15s linear; }
 #update-bar[hidden] { display: none; }

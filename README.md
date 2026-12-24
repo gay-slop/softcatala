@@ -10,7 +10,7 @@ Add it to homescreen for a quasi-native feel app. Homescreen webapps will update
 
 * Conjugator searchable with English verbs too
 * Words and conjugations TTS
-* Back edge swipe navigation, pull down to search
+* Back edge swipe navigation, search bar within thumb reach
 
 <p>
   <img src="screenshots/1-search.jpg" width="200" alt="Catalan verbs found from an English verb">

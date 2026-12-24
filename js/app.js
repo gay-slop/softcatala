@@ -1,6 +1,10 @@
+import { backGesture } from '../phone-ui/back.js';
+import { tabHistory } from '../phone-ui/history.js';
+import { searchBar } from '../phone-ui/search.js';
+import { shell } from '../phone-ui/shell.js';
+import { tabBar } from '../phone-ui/tabs.js';
+
 const ICONS = {
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>',
-  x: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" opacity=".35"/><path d="M8.5 8.5l7 7m0-7-7 7" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></svg>',
   conj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12M13 13h4M13 17h4"/></svg>',
   dict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8.5 7.5h7M8.5 11h5"/></svg>',
   corr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16 7 5l4 11M4.5 12h5"/><path d="M13 15.5l3 3 6-7"/></svg>',
@@ -60,7 +64,7 @@ navigator.storage?.persist?.();
 const load = document.createElement('div');
 load.id = 'load';
 load.hidden = true;
-document.body.append(load);
+$('#screens').append(load);
 const updateBar = document.createElement('div');
 updateBar.id = 'update-bar';
 updateBar.hidden = true;
@@ -95,24 +99,7 @@ function showLoad() {
   if (dataPhase === 'open' && !load.innerHTML) load.innerHTML = ICONS.spin;
 }
 
-document.addEventListener('gesturestart', (e) => e.preventDefault());
-document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
-
-function unshift() {
-  window.scrollTo(0, 0);
-  document.scrollingElement.scrollTop = 0;
-}
-function afterRotate() {
-  for (const ms of [0, 100, 300, 600, 1000]) setTimeout(unshift, ms);
-  setTimeout(() => {
-    document.body.style.display = 'none';
-    document.body.getBoundingClientRect();
-    document.body.style.display = '';
-    unshift();
-  }, 350);
-}
-window.matchMedia('(orientation: portrait)').addEventListener('change', afterRotate);
-window.addEventListener('orientationchange', afterRotate);
+shell();
 
 const screens = { conj: $('#conj'), dict: $('#dict'), corr: $('#corr') };
 const emptyView = () => `<div class="empty">${ICONS.none}</div>`;
@@ -121,22 +108,19 @@ const errorView = (e) => `<div class="error">${esc(e.message)}</div>`;
 
 // ---------- Page stacks ----------
 
-// The app keeps its own history, one trail of pages per tab; the browser's history is never
-// used, so the iOS back gesture does nothing and the app has its own edge swipe instead.
-// A page is a layer with its own scroller. Pages below the top one stay in the DOM, hidden,
-// so going back is instant and keeps their scroll position. Pages restored from storage are
-// only built when they are first shown.
+// The history keeps a trail of pages per tab. A page is a layer with its own scroller. Pages below
+// the top one stay in the DOM, hidden, so going back is instant and keeps their scroll position.
+// Pages restored from storage are only built when they are first shown.
 class Stack {
-  constructor(name, render, entries, onShow = () => {}) {
+  constructor(name, render, onShow = () => {}) {
     this.name = name;
     this.layer = $('.pages', screens[name]);
     this.render = render;
     this.onShow = onShow;
-    this.entries = entries;
   }
 
+  get entries() { return history.trail(this.name); }
   get top() { return this.entries.at(-1); }
-  get prev() { return this.entries.at(-2); }
 
   page(entry) {
     if (!entry.el) {
@@ -170,21 +154,31 @@ class Stack {
     entry.el?.remove();
   }
 
-  push(entry) {
-    this.entries.push(entry);
-    this.show();
+  // `slide`: the page comes in from the right; not for results that change while typing.
+  push(entry, { slide = false } = {}) {
+    pages.finish();
+    const under = this.top;
+    history.push(entry, this.name);
+    if (!slide || history.tab !== this.name) { this.show(); return; }
+    this.page(entry).hidden = false;
+    this.persist();
+    this.onShow(entry);
+    pages.enter(entry.el, this.page(under), () => this.show());
   }
 
   replace(entry) {
-    this.drop(this.entries.pop());
-    this.push(entry);
+    pages.finish();
+    this.drop(this.top);
+    history.replace(entry, this.name);
+    this.show();
   }
 
   back() {
-    if (this.entries.length <= 1) return false;
-    this.drop(this.entries.pop());
+    pages.finish();
+    const left = this.top;
+    if (!history.pop(1, this.name)) return;
+    this.drop(left);
     this.show();
-    return true;
   }
 }
 
@@ -195,25 +189,21 @@ const scrollerOf = (entry) => $('.scroll', entry.el);
 // Softcatalà's names for its three tools.
 const TAB_NAMES = { conj: 'Conjugador', dict: 'Diccionari', corr: 'Corrector' };
 
-for (const b of document.querySelectorAll('#tabs button')) {
-  b.innerHTML = `${ICONS[b.dataset.tab]}<span>${TAB_NAMES[b.dataset.tab]}</span>`;
-  b.addEventListener('click', () => {
-    if (state.tab === b.dataset.tab) {
-      const scroller = scrollerOf(stacks[state.tab].top);
-      if (scroller.scrollTop > 0) scroller.scrollTo({ top: 0, behavior: 'smooth' });
-      else if (state.tab !== 'corr') $('input', screens[state.tab]).focus();
-      return;
-    }
-    showTab(b.dataset.tab);
-  });
-}
+const tabs = tabBar($('#tabs'), Object.entries(TAB_NAMES).map(([id, label]) => ({ id, label, icon: ICONS[id] })), (id) => {
+  if (state.tab !== id) { showTab(id); return; }
+  const scroller = scrollerOf(stacks[id].top);
+  if (scroller.scrollTop > 0) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+  else bars[id]?.open();
+});
 
 function showTab(tab) {
   queueMicrotask(showLoad);
+  pages.finish();
+  history.select(tab);
   state.tab = tab;
   save();
   for (const [name, el] of Object.entries(screens)) el.hidden = name !== tab;
-  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === tab);
+  tabs.select(tab);
   closeSheet();
 }
 
@@ -238,37 +228,10 @@ document.addEventListener('click', (e) => {
 
 // ---------- Search bars ----------
 
-function searchBar(screen, onInput, onSubmit) {
-  const input = $('input', screen);
-  const clear = $('.clear', screen);
-  $('.lead', screen).innerHTML = ICONS.search;
-  clear.innerHTML = ICONS.x;
-  clear.setAttribute('aria-label', 'Esborra');
-  let timer;
-  const sync = () => { clear.hidden = !input.value; };
-  input.addEventListener('input', () => {
-    sync();
-    clearTimeout(timer);
-    timer = setTimeout(() => onInput(input.value), 160);
-  });
-  $('form', screen).addEventListener('submit', (e) => {
-    e.preventDefault();
-    clearTimeout(timer);
-    input.blur();
-    onSubmit(input.value);
-  });
-  // Pointerdown keeps the keyboard open: focus stays in the field.
-  clear.addEventListener('pointerdown', (e) => e.preventDefault());
-  clear.addEventListener('click', () => {
-    input.value = '';
-    sync();
-    input.focus();
-    onInput('');
-  });
-  return {
-    input,
-    set(v) { clearTimeout(timer); input.value = v; sync(); },
-  };
+function searchIn(screen, onInput, onSubmit) {
+  const bar = searchBar({ label: 'Cerca', clearLabel: 'Esborra', onInput, onSubmit });
+  screen.append(bar.el);
+  return bar;
 }
 
 // Typing refines the page it started on (a live search page); after a search is submitted or
@@ -281,7 +244,7 @@ function typed(stack, q) {
 
 // ---------- Conjugator ----------
 
-const conjBar = searchBar(screens.conj, (q) => typed(conjStack, q), (q) => conjSubmit(q));
+const conjBar = searchIn(screens.conj, (q) => typed(conjStack, q), (q) => conjSubmit(q));
 
 function renderConj(entry) {
   if (entry.kind === 'verb') loadVerb(entry);
@@ -355,7 +318,7 @@ screens.conj.addEventListener('click', (e) => {
   const t = e.target.closest('.page [data-conj], .page [data-q], .page [data-mode]');
   if (!t) return;
   if (t.dataset.conj) openVerb(t.dataset.conj, conjStack.top.q);
-  else if (t.dataset.q) conjStack.push({ kind: 'search', q: t.dataset.q, live: false });
+  else if (t.dataset.q) conjStack.push({ kind: 'search', q: t.dataset.q, live: false }, { slide: true });
   else if (t.dataset.mode) {
     const page = t.closest('.page');
     const target = $(`[data-mode-title="${t.dataset.mode}"]`, page);
@@ -366,7 +329,7 @@ screens.conj.addEventListener('click', (e) => {
 
 function openVerb(inf, q = '') {
   conjBar.input.blur();
-  conjStack.push({ kind: 'verb', inf, q });
+  conjStack.push({ kind: 'verb', inf, q }, { slide: true });
 }
 
 async function loadVerb(entry) {
@@ -430,7 +393,7 @@ function renderVerb(entry, v) {
 
 // ---------- Dictionary ----------
 
-const dictBar = searchBar(screens.dict, (q) => typed(dictStack, q), (q) => dictSubmit(q));
+const dictBar = searchIn(screens.dict, (q) => typed(dictStack, q), (q) => dictSubmit(q));
 
 function dictSubmit(q) {
   if (dictStack.top.q !== q) typed(dictStack, q);
@@ -510,7 +473,7 @@ screens.dict.addEventListener('click', (e) => {
     showTab('conj');
     openVerb(t.dataset.conj);
   } else {
-    dictStack.push({ kind: 'search', q: t.dataset.q, live: false });
+    dictStack.push({ kind: 'search', q: t.dataset.q, live: false }, { slide: true });
   }
 });
 
@@ -602,7 +565,7 @@ async function check() {
       replacements: m.replacements.map((x) => x.value).slice(0, 8),
       type: m.rule.issueType, rule: m.rule.id,
     }));
-    if (corrStack.top.kind !== 'view') corrStack.push({ kind: 'view' });
+    if (corrStack.top.kind !== 'view') corrStack.push({ kind: 'view' }, { slide: true });
     renderMarks();
   } catch (e) {
     corrCount.textContent = '!';
@@ -689,135 +652,6 @@ function closeSheet() {
   for (const el of corrView.querySelectorAll('mark.sel')) el.classList.remove('sel');
 }
 
-// ---------- Edge swipe back ----------
-
-// A swipe that starts at the left edge drags the current tab's top page to the right and
-// shows the page below it; past a third of the width, or when flicked, it goes back.
-const EDGE = 24;
-let drag = null;
-
-document.addEventListener('touchstart', (e) => {
-  if (e.touches.length !== 1 || !sheet.hidden || e.target.closest('#tabs')) return;
-  const t = e.touches[0];
-  const stack = stacks[state.tab];
-  if (t.clientX > EDGE || !stack.prev) return;
-  drag = { stack, x: t.clientX, y: t.clientY, t: Date.now(), axis: null, dx: 0 };
-}, { capture: true, passive: true });
-
-document.addEventListener('touchmove', (e) => {
-  if (!drag) return;
-  const t = e.touches[0];
-  const dx = t.clientX - drag.x;
-  const dy = t.clientY - drag.y;
-  if (!drag.axis) {
-    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-    drag.axis = dx > Math.abs(dy) ? 'x' : 'y';
-    if (drag.axis !== 'x') { drag = null; return; }
-    document.activeElement?.blur();
-    drag.top = drag.stack.top.el;
-    drag.under = drag.stack.page(drag.stack.prev);
-    drag.under.hidden = false;
-    drag.under.style.zIndex = '1';
-    drag.top.style.zIndex = '2';
-    drag.top.style.transition = 'none';
-    drag.top.style.boxShadow = '-12px 0 30px rgba(0, 0, 0, 0.7)';
-  }
-  if (e.cancelable) e.preventDefault();
-  drag.dx = Math.max(0, dx);
-  drag.top.style.transform = `translateX(${drag.dx}px)`;
-}, { capture: true, passive: false });
-
-function endDrag(e) {
-  if (!drag) return;
-  const { stack, top, under, axis, dx, t } = drag;
-  drag = null;
-  if (axis !== 'x') return;
-  const reset = () => {
-    for (const el of [top, under]) {
-      el.style.transition = el.style.transform = el.style.boxShadow = el.style.zIndex = '';
-    }
-  };
-  const fast = dx / (Date.now() - t) > 0.5 && dx > 40;
-  top.style.transition = 'transform .2s ease-out';
-  if (e.type === 'touchend' && (dx > innerWidth / 3 || fast)) {
-    top.style.transform = `translateX(${innerWidth}px)`;
-    setTimeout(() => {
-      stack.back();
-      reset();
-    }, 200);
-  } else {
-    top.style.transform = '';
-    setTimeout(() => {
-      under.hidden = true;
-      reset();
-    }, 210);
-  }
-}
-document.addEventListener('touchend', endDrag, { capture: true });
-document.addEventListener('touchcancel', endDrag, { capture: true });
-
-// ---------- Pull down to search ----------
-
-// iOS stretches a scroller that is pulled past its top. A search icon grows in the gap; once the
-// ring is full, letting go focuses the search bar.
-const PULL_FULL = 56;
-const RING = 2 * Math.PI * 18;
-for (const id of ['conj', 'dict']) {
-  const el = document.createElement('div');
-  el.className = 'pull';
-  el.innerHTML = `<svg viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="18"/><circle class="arc" cx="20" cy="20" r="18" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg>${ICONS.search}`;
-  screens[id].append(el);
-}
-let armed = false;
-document.addEventListener('scroll', (e) => {
-  const scroller = e.target;
-  if (!(scroller instanceof Element) || !scroller.classList.contains('scroll')) return;
-  const screen = scroller.closest('.screen');
-  if (!screen || screen !== screens[state.tab] || screen.id === 'corr') return;
-  if (scroller.closest('.page') !== stacks[state.tab].top.el) return;
-  const stretch = Math.max(0, -scroller.scrollTop);
-  const progress = Math.min(1, stretch / PULL_FULL);
-  armed = progress >= 1;
-  const el = $('.pull', screen);
-  el.style.opacity = progress;
-  el.style.transform = `translateY(${stretch / 2}px) scale(${0.6 + 0.4 * progress})`;
-  $('.arc', el).style.strokeDashoffset = RING * (1 - progress);
-  el.classList.toggle('done', armed);
-}, { capture: true, passive: true });
-
-// Scrolling the page up with a finger puts the keyboard away.
-let pull = false;
-let dismissFrom = null;
-document.addEventListener('touchstart', (e) => {
-  pull = false;
-  armed = false;
-  dismissFrom = null;
-  if (e.touches.length !== 1 || (state.tab !== 'conj' && state.tab !== 'dict')) return;
-  const scroller = e.target.closest('.scroll');
-  if (!scroller || !screens[state.tab].contains(scroller)) return;
-  const t = e.touches[0];
-  dismissFrom = t.clientY;
-  pull = sheet.hidden && t.clientX > EDGE;
-}, { capture: true, passive: true });
-document.addEventListener('touchend', () => {
-  if (pull && armed) {
-    const input = $('input', screens[state.tab]);
-    input.focus();
-    input.setSelectionRange(0, input.value.length);
-  }
-  pull = false;
-  armed = false;
-}, { capture: true });
-document.addEventListener('touchcancel', () => { pull = false; armed = false; }, { capture: true });
-
-document.addEventListener('touchmove', (e) => {
-  if (dismissFrom === null || !e.touches.length) return;
-  if (e.touches[0].clientY < dismissFrom - 10) {
-    dismissFrom = null;
-    if (document.activeElement?.matches('input')) document.activeElement.blur();
-  }
-}, { capture: true, passive: true });
-
 // ---------- Start ----------
 
 const restore = (name) => {
@@ -826,10 +660,28 @@ const restore = (name) => {
 };
 // While typing, the field already holds the text (and maybe more, typed since).
 const syncBar = (bar) => (top) => { if (document.activeElement !== bar.input) bar.set(top.q || ''); };
-const conjStack = new Stack('conj', renderConj, restore('conj'), syncBar(conjBar));
-const dictStack = new Stack('dict', renderDictPage, restore('dict'), syncBar(dictBar));
-const corrStack = new Stack('corr', renderCorr, [{ kind: 'edit' }], corrShown);
+const bars = { conj: conjBar, dict: dictBar };
+const history = tabHistory({ conj: restore('conj'), dict: restore('dict'), corr: [{ kind: 'edit' }] }, state.tab);
+const conjStack = new Stack('conj', renderConj, syncBar(conjBar));
+const dictStack = new Stack('dict', renderDictPage, syncBar(dictBar));
+const corrStack = new Stack('corr', renderCorr, corrShown);
 const stacks = { conj: conjStack, dict: dictStack, corr: corrStack };
+const pages = backGesture({
+  stage: $('#screens'),
+  history,
+  allowed: () => sheet.hidden,
+  begin() {
+    const stack = stacks[history.tab];
+    const left = history.current;
+    const under = stack.page(history.previous);
+    under.hidden = false;
+    return { over: left.el, under, stack, left };
+  },
+  end({ stack, left }, went) {
+    if (went) stack.drop(left);
+    stack.show();
+  },
+});
 
 corrText.value = state.corr.text;
 for (const s of Object.values(stacks)) s.show();
