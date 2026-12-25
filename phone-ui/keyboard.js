@@ -20,6 +20,8 @@ function place() {
   if (now) localStorage.setItem(known(), String(Math.round(now)));
   const height = now || Number(localStorage.getItem(known())) || innerHeight * 0.45;
   raised.box.style.bottom = `${Math.round(height)}px`;
+  // For what has to stay above the field.
+  document.documentElement.style.setProperty('--ui-typing-height', `${Math.round(height) + raised.box.offsetHeight}px`);
   if (window.visualViewport?.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);
 }
 
