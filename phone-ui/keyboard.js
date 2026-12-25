@@ -51,6 +51,11 @@ function lower() {
   raised = null;
 }
 
+const within = (el, { clientX: x, clientY: y }, room = 0) => {
+  const r = el.getBoundingClientRect();
+  return x >= r.left - room && x <= r.right + room && y >= r.top - room && y <= r.bottom + room;
+};
+
 // Touching anywhere else puts the field and the keyboard away. On the window, so that it comes
 // before the listeners of the app and of the back gesture, which are on the document.
 function listen() {
@@ -65,7 +70,7 @@ function listen() {
     const field = document.activeElement;
     if (!field?.matches('input, textarea')) return;
     if (!raised && !strict) return;
-    const inside = raised ? raised.box.contains(e.target) : e.target.closest('input, textarea, label, button, a');
+    const inside = raised ? raised.box.contains(e.target) || within(raised.box, e.touches[0]) : e.target.closest('input, textarea, label, button, a');
     if (inside) return;
     if (raised?.loose) {
       outside = { field, x: e.touches[0].clientX, y: e.touches[0].clientY, dragged: false };
@@ -95,6 +100,26 @@ function listen() {
     // After the click that this touch may make.
     if (touch && !touch.dragged) setTimeout(() => touch.field.blur(), 60);
   }, { capture: true, passive: true });
+}
+
+/**
+ * A button next to a field, such as one that sends. `run` runs when the finger is lifted, also when it
+ * moved a little, and the field keeps the focus: with a plain click iOS drops both now and then.
+ */
+export function press(button, run) {
+  let held = false;
+  button.addEventListener('touchstart', (e) => {
+    held = !button.disabled && e.touches.length === 1;
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  button.addEventListener('touchend', (e) => {
+    if (held && within(button, e.changedTouches[0], 24)) run();
+    held = false;
+  });
+  button.addEventListener('touchcancel', () => { held = false; });
+  // A mouse or a keyboard; after a touch there is no click.
+  button.addEventListener('mousedown', (e) => e.preventDefault());
+  button.addEventListener('click', run);
 }
 
 /** Makes a touch outside any focused field close the keyboard and do nothing more. */
