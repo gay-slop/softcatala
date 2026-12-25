@@ -280,7 +280,7 @@ function renderConjResults(entry, r) {
   const q = entry.q;
   let html = '';
   if (r.cat.length) {
-    html += '<div class="rows ui-list">';
+    html += '<div class="rows ui-list plain">';
     for (const c of r.cat) {
       const sub = norm(c.form) !== norm(c.title) ? `<span class="sub">${esc(c.form)}</span>` : '';
       html += `<button type="button" class="row" data-conj="${esc(c.conj)}"><span class="main">${esc(c.title)}</span>${sub}<span class="go">${ICONS.right}</span></button>`;
