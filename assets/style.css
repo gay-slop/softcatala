@@ -126,7 +126,9 @@ svg { width: 100%; height: 100%; display: block; }
 .entry .meta { color: var(--dim); font-size: 14px; }
 .entry .meta .area { color: #b9a6ff; }
 .entry .also { color: var(--dim); font-size: 15px; margin-top: 2px; }
-.entry .also b { color: var(--blue); font-weight: 500; }
+.entry .also b { font-weight: 500; }
+.entry .also.cat b { color: var(--accent); }
+.entry .also.eng b { color: var(--blue); }
 .tr { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; font-size: 18px; }
 .tr .t { display: inline-flex; align-items: baseline; gap: 5px; }
 .tr .t.cat b { color: var(--accent); font-weight: 600; }

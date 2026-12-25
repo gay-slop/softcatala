@@ -450,7 +450,7 @@ function renderDict(entry, r) {
       const also = e[side].filter((_, i) => i !== e.hit).map((t) => `<b>${esc(t.text)}</b>`);
       html += '<div class="entry">';
       if (meta.length) html += `<div class="meta">${meta.join(' · ')}</div>`;
-      if (also.length) html += `<div class="also">= ${also.join(', ')}</div>`;
+      if (also.length) html += `<div class="also ${side}">= ${also.join(', ')}</div>`;
       html += `<div class="tr">${e[other].map((t) => renderTerm(t, other)).join('')}</div>`;
       const def = side === 'eng' ? e.def_eng || e.def_cat : e.def_cat || e.def_eng;
       if (def) html += `<div class="def">${esc(def)}</div>`;
